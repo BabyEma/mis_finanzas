@@ -1,0 +1,16 @@
+name: mis_finanzas
+description: Aplicación local de finanzas personales para COMP 2850.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  hive: 2.2.3
+  hive_flutter: 1.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
