@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'finanzas.dart';
-import 'formulario.dart';
+import 'store.dart';
+import 'domain.dart';
+import 'movement_form.dart';
 
 const meses = ['enero','febrero','marzo','abril','mayo','junio','julio',
   'agosto','septiembre','octubre','noviembre','diciembre'];
 
 class Inicio extends StatefulWidget {
   const Inicio({super.key, required this.datos});
-  final Finanzas datos;
+  final FinanceStore datos;
   @override
   State<Inicio> createState() => _InicioState();
 }
@@ -35,7 +36,7 @@ class _InicioState extends State<Inicio> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
         ]));
-    if (confirmar == true) await widget.datos.movimientos.delete(fila.key);
+    if (confirmar == true) await widget.datos.eliminar(fila.key);
   }
 
   Future<void> ingresarValor({required bool esPresupuesto}) async {
@@ -68,9 +69,6 @@ class _InicioState extends State<Inicio> {
     }
   }
 
-  int total(List<MapEntry<int, Movimiento>> filas, String clase) =>
-      filas.where((e) => e.value.tipo == clase).fold<int>(0, (s, e) => s + e.value.monto);
-
   Widget cifra(String titulo, int valor) =>
       ListTile(title: Text(titulo), trailing: Text(dinero(valor), style: Theme.of(context).textTheme.titleMedium));
 
@@ -88,10 +86,10 @@ class _InicioState extends State<Inicio> {
       TextFormField(initialValue: busqueda,
         decoration: const InputDecoration(labelText: 'Buscar por descripción o categoría', prefixIcon: Icon(Icons.search)),
         onChanged: (v) => setState(() => busqueda = v)),
-      DropdownButtonFormField<String>(value: tipo, decoration: const InputDecoration(labelText: 'Tipo'),
+      DropdownButtonFormField<String>(initialValue: tipo, decoration: const InputDecoration(labelText: 'Tipo'),
         items: ['', 'Ingreso', 'Gasto'].map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Todos' : t))).toList(),
         onChanged: (v) => setState(() => tipo = v!)),
-      DropdownButtonFormField<String>(value: categoria, decoration: const InputDecoration(labelText: 'Categoría'),
+      DropdownButtonFormField<String>(initialValue: categoria, decoration: const InputDecoration(labelText: 'Categoría'),
         items: ['', ...widget.datos.categorias].map((c) => DropdownMenuItem(value: c, child: Text(c.isEmpty ? 'Todas' : c))).toList(),
         onChanged: (v) => setState(() => categoria = v!)),
       if (visibles.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('No hay movimientos con estos filtros.')),
@@ -115,13 +113,10 @@ class _InicioState extends State<Inicio> {
 
   Widget reporte(List<MapEntry<int, Movimiento>> filas, int gastos) {
     final anterior = widget.datos.delMes(DateTime(mes.year, mes.month - 1));
-    final porCategoria = <String,int>{};
-    for (final fila in filas.where((e) => e.value.tipo == 'Gasto')) {
-      porCategoria.update(fila.value.categoria, (v) => v + fila.value.monto, ifAbsent: () => fila.value.monto);
-    }
+    final porCategoria = expensesByCategory(filas.map((e) => e.value));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      cifra('Gastos del mes anterior', total(anterior, 'Gasto')),
-      cifra('Cambio frente al mes anterior', gastos - total(anterior, 'Gasto')),
+      cifra('Gastos del mes anterior', total(anterior.map((e) => e.value), 'Gasto')),
+      cifra('Cambio frente al mes anterior', gastos - total(anterior.map((e) => e.value), 'Gasto')),
       const Divider(), const Text('Gastos por categoría'),
       if (gastos == 0) const Text('Todavía no hay gastos este mes.'),
       for (final grupo in porCategoria.entries) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
@@ -140,12 +135,12 @@ class _InicioState extends State<Inicio> {
     ]),
     body: AnimatedBuilder(animation: cambios, builder: (ctx, _) {
       final filas = widget.datos.delMes(mes);
-      final ingresos = total(filas, 'Ingreso'), gastos = total(filas, 'Gasto');
+      final ingresos = total(filas.map((e) => e.value), 'Ingreso'), gastos = total(filas.map((e) => e.value), 'Gasto');
       final limite = widget.datos.presupuesto(mes);
       return ListView(padding: const EdgeInsets.fromLTRB(16,12,16,100), children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           IconButton(tooltip: 'Mes anterior', icon: const Icon(Icons.chevron_left),
-            onPressed: mes.year == 1900 && mes.month == 1 ? null : () => setState(() => mes = DateTime(mes.year, mes.month - 1))),
+            onPressed: mes.year == 2000 && mes.month == 1 ? null : () => setState(() => mes = DateTime(mes.year, mes.month - 1))),
           Text('${meses[mes.month - 1]} de ${mes.year}', style: Theme.of(ctx).textTheme.titleMedium),
           IconButton(tooltip: 'Mes siguiente', icon: const Icon(Icons.chevron_right),
             onPressed: mes.year == 2100 && mes.month == 12 ? null : () => setState(() => mes = DateTime(mes.year, mes.month + 1))),

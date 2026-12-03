@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'finanzas.dart';
+import 'store.dart';
+import 'domain.dart';
 
 class Formulario extends StatefulWidget {
   const Formulario({super.key, required this.datos, required this.fecha, this.anterior});
-  final Finanzas datos;
+  final FinanceStore datos;
   final DateTime fecha;
   final MapEntry<int, Movimiento>? anterior;
 
@@ -46,15 +47,15 @@ class _FormularioState extends State<Formulario> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         onChanged: (v) => monto = v,
         validator: (v) => leerMonto(v ?? '') == null ? 'Escribe un monto positivo con hasta dos decimales.' : null),
-      TextFormField(initialValue: descripcion, decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
+      TextFormField(maxLength: 120, initialValue: descripcion, decoration: const InputDecoration(labelText: 'Descripción (opcional)'),
         onChanged: (v) => descripcion = v),
-      DropdownButtonFormField<String>(value: categoria, decoration: const InputDecoration(labelText: 'Categoría'),
+      DropdownButtonFormField<String>(initialValue: categoria, decoration: const InputDecoration(labelText: 'Categoría'),
         items: widget.datos.categorias.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
         onChanged: (c) => setState(() => categoria = c!)),
       ListTile(contentPadding: EdgeInsets.zero, title: const Text('Fecha'), subtitle: Text('${fecha.day}/${fecha.month}/${fecha.year}'),
         trailing: const Icon(Icons.calendar_month), onTap: () async {
           final valor = await showDatePicker(context: context, initialDate: fecha,
-            firstDate: DateTime(1900), lastDate: DateTime(2100, 12, 31));
+            firstDate: DateTime(fecha.year < 2000 ? fecha.year : 2000), lastDate: DateTime(2100, 12, 31));
           if (valor != null && mounted) setState(() => fecha = valor);
         }),
       if (error != null) Text(error!),
